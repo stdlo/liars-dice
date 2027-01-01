@@ -1,6 +1,13 @@
 // The page: opens the camera, feeds each frame to the finder, says what to
 // change, and shows the number as it firms up.
-import { focalOf, IRIS, measure, median, toHalf } from "./lib/estimate.js";
+import {
+  focalOf,
+  IRIS,
+  measure,
+  median,
+  toHalf,
+  upToHalf,
+} from "./lib/estimate.js";
 import { makeLooker } from "./lib/frame.js";
 import { makePaperLooker } from "./lib/paper.js";
 
@@ -252,6 +259,7 @@ function makeSayer() {
 }
 
 const half = (mm) => toHalf(mm).toFixed(1);
+const give = (mm) => upToHalf(mm).toFixed(1);
 
 function watchFace() {
   const look = makeLooker();
@@ -300,8 +308,8 @@ function watchFace() {
     if (result && frames.length >= FIRST_FRAMES) {
       $("live-now").textContent =
         result.by === "card"
-          ? `By the card: ${half(result.far)} mm, give or take ${half(result.give)}`
-          : `First number, by your eyes alone: ${half(result.far)} mm, give or take ${half(result.give)}`;
+          ? `By the card: ${half(result.far)} mm, give or take ${give(result.give)}`
+          : `First number, by your eyes alone: ${half(result.far)} mm, give or take ${give(result.give)}`;
     }
     return true;
   });
@@ -330,12 +338,12 @@ function finishFace(result, kept) {
   stopCamera();
   if (!result) return;
   $("far").textContent = half(result.far);
-  $("give").textContent = half(result.give);
-  const low = half(result.far - result.give);
-  const high = half(result.far + result.give);
+  $("give").textContent = give(result.give);
+  const low = half(toHalf(result.far) - upToHalf(result.give));
+  const high = half(toHalf(result.far) + upToHalf(result.give));
   $("range").textContent =
     result.by === "card"
-      ? `Between ${low} and ${high} mm. A prescription that is not between them does not fit what was measured.`
+      ? `Between ${low} and ${high} mm. A prescription that is not between them is unlikely, if the card lay flat on the forehead with its short ends clear. “Check what it found” shows whether the box is on the card’s own edges.`
       : `Between ${low} and ${high} mm, by your eyes alone. Hold up a card for a closer number.`;
   scale(result);
   $("right").textContent = half(result.right);
@@ -348,7 +356,7 @@ function finishFace(result, kept) {
     );
   }
   checks.push(
-    `<li><b>${half(result.irisPd)} mm</b><span>By your irises alone, taken as ${IRIS.usual} mm wide like most people’s. Give or take ${half(result.irisGive)}.</span></li>`,
+    `<li><b>${half(result.irisPd)} mm</b><span>By your irises alone, taken as ${IRIS.usual} mm wide like most people’s. Give or take ${give(result.irisGive)}.</span></li>`,
   );
   if (result.by === "card") {
     checks.push(
@@ -377,7 +385,7 @@ function showReadings() {
   $("readings").innerHTML = readings
     .map(
       (reading, i) =>
-        `<li><b>${half(reading.far)} mm</b><span>Reading ${i + 1}, give or take ${half(reading.give)}</span></li>`,
+        `<li><b>${half(reading.far)} mm</b><span>Reading ${i + 1}, give or take ${give(reading.give)}</span></li>`,
     )
     .join("");
   const all = readings.map((reading) => reading.far);

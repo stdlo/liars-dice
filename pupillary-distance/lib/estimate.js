@@ -16,10 +16,11 @@ export const EYE_TURN_RADIUS = 10.5;
 
 // How far the irises lie behind the middle of a card on the forehead, along
 // the camera's line: the brow stands about a centimetre in front of the
-// cornea, and the iris a few millimetres behind that. It matters less once
-// the person has moved the phone, because frames at different distances
+// cornea, and the iris a few millimetres behind that. A hand may hold the card
+// some way off the forehead too, so this is known only loosely. It matters less
+// once the person has moved the phone, because frames at different distances
 // measure it.
-export const CARD_FRONT = { usual: 14, sd: 4.5 };
+export const CARD_FRONT = { usual: 14, sd: 12 };
 
 // A camera's focal length as a share of its picture's diagonal. Front cameras
 // of phones and laptops see 63 to 90 degrees across the diagonal.
@@ -41,8 +42,9 @@ const ROCK_SHARE = 0.002;
 // Distances are sorted into steps this wide, as a share of the distance.
 const STEP = 0.06;
 // Frames in one step share their errors, so a step never counts for more
-// than this many frames.
+// than this many frames, and a step of fewer than the least is a stray.
 const STEP_FRAMES = 6;
+const LEAST_FRAMES = 3;
 // However many frames there are, an edge is not known to better than this
 // part of a pixel, so small pictures of the card and the eyes count for less.
 const PIXEL = 0.35;
@@ -111,7 +113,9 @@ function steps(points) {
     if (group.length > 1) offs.push(...group.map((p) => p.y / middle - 1));
   }
   const share = offs.length > 3 ? scatter(offs) : 0;
-  return [...groups.values()].map((group) => {
+  const all = [...groups.values()];
+  const full = all.filter((group) => group.length >= LEAST_FRAMES);
+  return (full.length > 0 ? full : all).map((group) => {
     const y = median(group.map((p) => p.y));
     const counted = Math.min(group.length, STEP_FRAMES);
     const fine = median(group.map((p) => p.fine));
@@ -240,12 +244,18 @@ export function irisByCard(frames, focal, behind) {
 }
 
 export const toHalf = (mm) => Math.round(mm * 2) / 2;
+/** A range is never said narrower than it is. */
+export const upToHalf = (mm) => Math.ceil(mm * 2 - 1e-9) / 2;
 
 // How far a frame's iris may be from the usual one, as a share.
 const STEADY = 0.07;
 
 /** How many deviations a stated range reaches to each side. */
 const REACH = 2;
+
+// No range by the card is narrower than this to each side: how a lens bends
+// the picture and how the card was held are not in the fit.
+const LEAST_GIVE = 1.5;
 
 /**
  * Everything the page shows. `frames` are the good frames so far, each with
@@ -268,7 +278,7 @@ export function measure(all, focal) {
   const rightShare = median(frames.map((f) => f.rightShare));
   const result = {
     far: best.pd,
-    give: REACH * best.sd,
+    give: card ? Math.max(LEAST_GIVE, REACH * card.sd) : REACH * iris.sd,
     near:
       (best.pd * READING_DISTANCE) / (READING_DISTANCE + GLASSES_RADIUS),
     right: best.pd * rightShare,

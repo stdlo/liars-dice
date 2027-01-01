@@ -1,7 +1,7 @@
 // Looks at one frame of video: where the irises and the card are, whether
 // the frame is good enough to count, and if not, what the person should
 // change.
-import { cardSize, CARD, IRIS } from "./estimate.js";
+import { cardSize, CARD, focalOf, IRIS } from "./estimate.js";
 import { findIrises } from "./iris.js";
 import { followCard, lookForCard } from "./card.js";
 
@@ -238,7 +238,11 @@ export function makeLooker() {
       Object.assign(sample, {
         card: size.width,
         cardUp: (up * CARD.width) / size.width,
-        nod: pose.nod,
+        // The nod against the way the camera points, not against the line from
+        // the lens to the face: a face high or low in the picture differs.
+        nod:
+          pose.nod +
+          Math.atan((height / 2 - middle.y) / focalOf(width, height)),
       });
     }
     return { hint: cardHint, sample, found };
