@@ -9,7 +9,9 @@ const SHAPE = CARD.height / CARD.width;
 
 // The first look works on a small upright copy of the forehead.
 const LOOK = { perMm: 1.25, across: 170, up: 125 };
-const ROLLS = [-9, -6, -3, 0, 3, 6, 9].map((d) => (d * Math.PI) / 180);
+// How far the card may be rolled against the line through the eyes, the
+// likeliest first.
+export const ROLLS = [0, -3, 3, -6, 6, -9, 9].map((d) => (d * Math.PI) / 180);
 // The card may look bigger or smaller than the irises say: irises differ
 // between people, and the card is nearer than they are.
 const SIZES = [0.86, 0.9, 0.94, 0.98, 1.02, 1.06, 1.1, 1.14, 1.18, 1.22];
@@ -17,6 +19,8 @@ const SIZES = [0.86, 0.9, 0.94, 0.98, 1.02, 1.06, 1.1, 1.14, 1.18, 1.22];
 const LEANS = [1, 0.96, 0.92];
 // Corners are round and fingers hold them, so the ends of a side are left out.
 const CORNER_MM = 5;
+// The least difference in colour that counts as one.
+const PLAIN = 14;
 
 /**
  * An upright copy of the part of the picture above `middle`, as three planes
@@ -146,13 +150,14 @@ function bestRectangle(copy) {
 /**
  * Looks for the card above `middle`, a point of the picture, where `along`
  * is the unit vector of the card's long side as far as it is known, and
- * `pixelsPerMm` the picture's scale there as far as it is known. Gives four
- * rough corners, top left first and clockwise, or null.
+ * `pixelsPerMm` the picture's scale there as far as it is known. `rolls` are
+ * the rolls to try: all of them, or a few when the next frame will try the
+ * rest. Gives four rough corners, top left first and clockwise, or null.
  */
-export function lookForCard(image, middle, along, pixelsPerMm) {
+export function lookForCard(image, middle, along, pixelsPerMm, rolls = ROLLS) {
   const level = Math.atan2(along.y, along.x);
   let best = null;
-  for (const roll of ROLLS) {
+  for (const roll of rolls) {
     const tilted = { x: Math.cos(level + roll), y: Math.sin(level + roll) };
     const copy = copyAbove(image, middle, tilted, pixelsPerMm);
     const found = bestRectangle(copy);
@@ -214,10 +219,17 @@ function followSide(at, from, to, reach, pixelsPerMm) {
         colour[i + 5] - colour[i - 1],
       );
     };
-    let peak = -span;
-    for (let j = -span; j <= span; j++) if (change(j) > change(peak)) peak = j;
+    // The sharpest change that is sharper than its neighbours: a sharper one
+    // at the end of the reach belongs to something beyond it.
+    let peak = null;
+    for (let j = -span + 1; j < span; j++) {
+      const here = change(j);
+      if (here < change(j - 1) || here < change(j + 1)) continue;
+      if (peak === null || here > change(peak)) peak = j;
+    }
+    if (peak === null) continue;
     const height = change(peak);
-    if (height < 14 || Math.abs(peak) === span) continue;
+    if (height < PLAIN) continue;
     const before = change(peak - 1);
     const after = change(peak + 1);
     const bend = before - 2 * height + after;
@@ -251,7 +263,10 @@ function followSide(at, from, to, reach, pixelsPerMm) {
   const slope = top / bottom;
   const point = (s) => {
     const offset = meanO + slope * (s - meanS);
-    return { x: from.x + t.x * s + n.x * offset, y: from.y + t.y * s + n.y * offset };
+    return {
+      x: from.x + t.x * s + n.x * offset,
+      y: from.y + t.y * s + n.y * offset,
+    };
   };
   return { a: point(0), b: point(length), share: agreed.length / (count + 1) };
 }
@@ -265,24 +280,155 @@ function crossing(p, q) {
   return { x: p.a.x + d1.x * k, y: p.a.y + d1.y * k };
 }
 
+// A card's corners are rounded, so just inside where two of its sides would
+// cross there is no card: that spot looks like what lies beyond the card, and
+// unlike the card's rim a little farther along either side. Where a finger,
+// a hand, or a stripe's edge crosses a side instead, the spot is the card's
+// own print or the shadow on it. Spots are in millimetres along the two sides
+// from their crossing.
+const CORNER_GAP = [
+  [0.5, 0.5],
+  [0.35, 0.8],
+  [0.8, 0.35],
+];
+const RIM = [
+  [4.2, 0.6],
+  [5.2, 0.6],
+];
+const BEYOND_RIM = [
+  [4.2, -0.9],
+  [5.2, -0.9],
+];
+// How unlike the rim the spot has to be, and how like what lies beyond, as
+// shares of the difference between those two. A blurred picture mixes a
+// little of the card into the spot, and a card's print can be of a colour
+// between the two.
+const UNLIKE_RIM = 0.6;
+const LIKE_BEYOND = 0.35;
 /**
- * Sharpens rough corners into exact ones, or gives null when fewer than
- * three sides can be followed well. `reachMm` is how far off the rough
- * corners may be.
+ * Whether the card's own round corner is where two found sides cross at
+ * `p`. `a` and `b` are one millimetre along each side into the card, in
+ * pixels.
+ */
+function isOwnCorner(at, p, a, b) {
+  const colour = (spots, swap) => {
+    const sum = [0, 0, 0];
+    for (const [u0, v0] of spots) {
+      const [u, v] = swap ? [v0, u0] : [u0, v0];
+      for (let c = 0; c < 3; c++) {
+        sum[c] += at(p.x + a.x * u + b.x * v, p.y + a.y * u + b.y * v, c);
+      }
+    }
+    return sum.map((value) => value / spots.length);
+  };
+  const apart = (p1, p2) =>
+    Math.hypot(p1[0] - p2[0], p1[1] - p2[1], p1[2] - p2[2]);
+  const gap = colour(CORNER_GAP);
+  let likeBeyond = false;
+  for (const swap of [false, true]) {
+    const rim = colour(RIM, swap);
+    const beyond = colour(BEYOND_RIM, swap);
+    const edge = apart(rim, beyond);
+    if (edge < PLAIN || apart(gap, rim) < UNLIKE_RIM * edge) return false;
+    // A shadow may lie along one side of the card, so one side is enough.
+    if (apart(gap, beyond) < LIKE_BEYOND * edge) likeBeyond = true;
+  }
+  return likeBeyond;
+}
+
+// How much of a short end has to lie on one straight line for it to count.
+const END_SHARE = 0.6;
+
+// A card's back has a dark stripe along a long side, and its edge is
+// sharper than the card's own. The card's own long side is looked for this
+// far beyond a found one that ends in no corner of the card's, in steps.
+const STRIPE_REACH_MM = 18;
+const STRIPE_STEP_MM = 2.5;
+
+/**
+ * Sharpens rough corners into exact ones, or gives null when a side cannot
+ * be followed well. `reachMm` is how far off the rough corners may be.
+ * `own` says of each corner whether it is the card's own round one: a side
+ * with neither of its corners its own is not known to be the card's.
  */
 export function followCard(image, corners, pixelsPerMm, reachMm) {
   const at = reader(image);
   let now = corners;
-  let shares = [];
+  let sides = [];
   for (const reach of [reachMm * pixelsPerMm, Math.max(3, pixelsPerMm)]) {
-    const sides = [0, 1, 2, 3].map((i) =>
+    sides = [0, 1, 2, 3].map((i) =>
       followSide(at, now[i], now[(i + 1) % 4], reach, pixelsPerMm),
     );
     if (sides.some((side) => !side)) return null;
-    shares = sides.map((side) => side.share);
     now = [0, 1, 2, 3].map((i) => crossing(sides[(i + 3) % 4], sides[i]));
   }
-  const sorted = shares.toSorted((a, b) => a - b);
+  const sorted = sides.map((side) => side.share).sort((a, b) => a - b);
   if (sorted[0] < 0.25 || sorted[1] < 0.5) return null;
-  return { corners: now, share: sorted[0] };
+
+  /** Whether each corner where these four sides cross is the card's own. */
+  const ownCorners = (crossings) =>
+    crossings.map((corner, i) => {
+      // Corners 0 and 1 end the top long side, 1 and 2 the right short end.
+      const onLongSide = i % 2 === 0 ? i + 1 : i - 1;
+      const onShortEnd = 3 - i;
+      const perMm = (j, mm) => ({
+        x: (crossings[j].x - corner.x) / mm,
+        y: (crossings[j].y - corner.y) / mm,
+      });
+      return isOwnCorner(
+        at,
+        corner,
+        perMm(onLongSide, CARD.width),
+        perMm(onShortEnd, CARD.height),
+      );
+    });
+  // A short end that a finger hides half of shows two straight edges, the
+  // card's and the finger's, and either could be followed.
+  if (sides[1].share < END_SHARE || sides[3].share < END_SHARE) {
+    return {
+      corners: now,
+      share: sorted[0],
+      own: [false, false, false, false],
+    };
+  }
+  let own = ownCorners(now);
+  // Sides 0 and 2 are the long ones, from corner 0 to 1 and from 2 to 3.
+  for (const long of [0, 2]) {
+    if (own[long] || own[long + 1]) continue;
+    const from = now[long];
+    const to = now[long + 1];
+    const across = now[3 - long];
+    const tall = Math.hypot(from.x - across.x, from.y - across.y);
+    const out = {
+      x: (from.x - across.x) / tall,
+      y: (from.y - across.y) / tall,
+    };
+    const perMm = tall / CARD.height;
+    for (let mm = STRIPE_STEP_MM; mm <= STRIPE_REACH_MM; mm += STRIPE_STEP_MM) {
+      const shift = (p) => ({
+        x: p.x + out.x * mm * perMm,
+        y: p.y + out.y * mm * perMm,
+      });
+      const side = followSide(
+        at,
+        shift(from),
+        shift(to),
+        (STRIPE_STEP_MM / 2) * perMm,
+        pixelsPerMm,
+      );
+      if (!side || side.share < 0.5) continue;
+      const tried = sides.with(long, side);
+      const crossings = [0, 1, 2, 3].map((i) =>
+        crossing(tried[(i + 3) % 4], tried[i]),
+      );
+      const triedOwn = ownCorners(crossings);
+      if (triedOwn[long] || triedOwn[long + 1]) {
+        sides = tried;
+        now = crossings;
+        own = triedOwn;
+        break;
+      }
+    }
+  }
+  return { corners: now, share: sorted[0], own };
 }

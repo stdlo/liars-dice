@@ -66,11 +66,8 @@ ol li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr;
 ol li::before { content: counter(step); font-weight: 700; color: var(--act); }
 .soft { color: var(--soft); font-size: 15px; max-width: 66ch; }
 .trouble { color: var(--warn); font-weight: 600; max-width: 60ch; }
-.stack { display: grid; gap: 10px; }
 .meter { height: 10px; border-radius: 5px; background: #ffffff30; overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--mark); transition: width .2s; }
-.loading .meter { background: var(--line); max-width: 460px; }
-.loading .meter i { background: var(--act); }
 
 .answer { background: var(--field); color: var(--on-field); border-radius: 16px; padding: 22px 20px; display: grid; gap: 14px; }
 .big { font-size: clamp(4rem, 22vw, 7rem); line-height: .95; font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
@@ -80,6 +77,7 @@ ol li::before { content: counter(step); font-weight: 700; color: var(--act); }
 .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; border-top: 1px solid #ffffff50; padding-top: 14px; }
 .parts dt { font-size: 15px; line-height: 1.25; }
 .parts dd { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.parts dd small { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; }
 .facts { list-style: none; display: grid; max-width: 66ch; }
 .facts li { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
 .facts b { font-variant-numeric: tabular-nums; }
@@ -100,9 +98,16 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 dialog button { border-color: #ffffff66; color: #fff; padding-inline: 14px; }
 dialog .main { background: var(--mark); border-color: var(--mark); color: #14201c; }
 .bar { padding: 10px 14px; display: grid; gap: 8px; max-width: 760px; width: 100%; margin: auto; }
-.bar p { line-height: 1.25; font-size: 22px; font-weight: 600; min-height: 2.5em; }
+.bar p { line-height: 1.25; font-size: 22px; font-weight: 600; }
 .bar .row { flex-wrap: nowrap; justify-content: space-between; }
-.now { font-variant-numeric: tabular-nums; min-height: 1.5em; color: #cfe3dc; }
+.cue { display: grid; grid-template-columns: clamp(64px, 20vw, 96px) 1fr; align-items: center; gap: 14px; min-height: clamp(64px, 20vw, 96px); }
+.cue svg { width: 100%; display: block; color: #eef6f2; }
+.cue p { font-size: clamp(26px, 7.6vw, 40px); font-weight: 700; line-height: 1.08; letter-spacing: -.01em; }
+.now { font-variant-numeric: tabular-nums; color: #cfe3dc; }
+.now:empty { display: none; }
+.pictures { position: absolute; width: 0; height: 0; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.check input { width: 22px; height: 22px; accent-color: var(--act); }
 .stage { position: relative; min-height: 0; overflow: hidden; }
 .stage video, .stage canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain;
@@ -117,7 +122,7 @@ dialog .main { background: var(--mark); border-color: var(--mark); color: #14201
       <h1>Pupillary distance</h1>
       <p>The space between the middles of your eyes, in millimetres. Glasses are made to it. You need a camera and a bank card.</p>
     </div>
-    <svg viewBox="0 0 320 288" role="img" aria-label="A face with a bank card held flat on the forehead. A line marks the distance between the two pupils.">
+    <svg viewBox="0 0 320 288" role="img" aria-label="A face with a bank card held flat on the forehead by two fingertips on its top edge, from above, so that its four corners show. A line marks the distance between the two pupils.">
       <path d="M160 16C98 16 52 58 52 130v124q0 22 22 22h172q22 0 22-22V130C268 58 222 16 160 16" fill="#04382f"/>
       <path d="M62 128c-14-4-20 8-17 24 3 18 11 27 21 26M258 128c14-4 20 8 17 24-3 18-11 27-21 26" fill="#e9b892"/>
       <path d="M62 116c0-52 40-84 98-84s98 32 98 84c0 34-2 68-12 94-14 36-48 64-86 64s-72-28-86-64c-10-26-12-60-12-94z" fill="#f4cba8"/>
@@ -131,7 +136,7 @@ dialog .main { background: var(--mark); border-color: var(--mark); color: #14201
       <path d="M163 158c1 14 9 22 7 29-2 5-14 6-20 2" fill="none" stroke="#c98f68" stroke-width="3.5" stroke-linecap="round"/>
       <path d="M135 243q25 13 50 0" fill="none" stroke="#a8543f" stroke-width="5" stroke-linecap="round"/>
       <rect x="99" y="54" width="122" height="77" rx="5" fill="#ffd02e"/>
-      <rect x="99" y="66" width="122" height="15" fill="#10201b"/>
+      <path d="M131 0v58a11 11 0 0 0 22 0V0zM171 0v56a11 11 0 0 0 22 0V0z" fill="#e9b892" stroke="#c98f68" stroke-width="2"/>
       <rect x="110" y="93" width="22" height="16" rx="3" fill="#b98700"/>
       <path d="M144 98h62M144 108h40" stroke="#b98700" stroke-width="4"/>
       <g stroke="#07594a" stroke-width="2.5" fill="none">
@@ -149,12 +154,14 @@ dialog .main { background: var(--mark); border-color: var(--mark); color: #14201
 
 <main>
   <section id="setup-face">
-    <h2>Three things, then the camera does the rest</h2>
+    <h2>A card, a light, and the camera does the rest</h2>
     <ol>
-      <li>Take your glasses off. Face a window or a good light.</li>
-      <li>Hold a bank card flat on your forehead, just above your eyebrows, as in the drawing. Pinch it by its long top edge, and keep your fingers off its two short ends: one that covers an end spoils the number.</li>
-      <li>Look into the camera’s little lens and follow the words on the screen.</li>
+      <li>Take your glasses off. Face a window or a lamp.</li>
+      <li>Hold a bank card flat on your forehead, just above your eyebrows, either face out. Press it there with two fingertips on its top edge, your hand coming down over your head, as in the drawing. Either hand. Its four corners have to stay in view.</li>
+      <li>Hold the phone in your other hand, close enough that your face fills the picture, and press the button. When it chimes, move the phone slowly away, as far as your arm reaches, until it chimes again.</li>
     </ol>
+    <p class="soft">You need not read while you look at the camera: each step comes as a few large words, a picture, and a spoken line. A card that slips for a moment does no harm, and what was measured is kept.</p>
+    <p class="soft">With both hands on the card: stand the phone up at eye height, press the button, and lean slowly back instead of moving the phone.</p>
   </section>
 
   <section id="setup-paper" hidden>
@@ -170,13 +177,10 @@ dialog .main { background: var(--mark); border-color: var(--mark); color: #14201
   <section id="start">
     <div class="row">
       <button type="button" class="main" id="open-camera">Open the camera</button>
-    </div>
-    <div class="loading stack" id="loading" hidden>
-      <p id="loading-words" role="status"></p>
-      <div class="meter"><i id="loading-meter"></i></div>
+      <label class="check"><input type="checkbox" id="sound" checked> Speak the steps and chime</label>
     </div>
     <p class="trouble" id="trouble" role="alert" hidden></p>
-    <p class="soft">Your video never leaves this device and is not kept. The first time, the page fetches its eye finder, about 14 MB.</p>
+    <p class="soft">Your video never leaves this device and is not stored. One frame is held in memory for “Check what it found”, until you measure again or close the page. The voice is the device’s own, and stays silent where the browser has none that works without the network. The first time, the page fetches its eye finder, about 14 MB.</p>
   </section>
 
   <section id="face-result" hidden tabindex="-1">
@@ -186,13 +190,14 @@ dialog .main { background: var(--mark); border-color: var(--mark); color: #14201
       <p id="range"></p>
       <svg class="scale" id="scale" viewBox="0 0 560 64" role="img"></svg>
       <dl class="parts">
-        <div><dt>Right eye to nose</dt><dd id="right"></dd></div>
-        <div><dt>Left eye to nose</dt><dd id="left"></dd></div>
+        <div><dt>Right eye to nose</dt><dd><span id="right"></span> <small>± <span id="right-give"></span></small></dd></div>
+        <div><dt>Left eye to nose</dt><dd><span id="left"></span> <small>± <span id="left-give"></span></small></dd></div>
         <div><dt>For reading at 40 cm</dt><dd id="near"></dd></div>
       </dl>
     </div>
-    <p class="trouble" id="disagree" hidden></p>
-    <p class="soft">The two sides are less sure than the whole: a small turn of the head shifts them.</p>
+    <p class="trouble" id="disagree" hidden>The card and your eyes disagree. Is it a bank card, flat on your forehead, with its four corners in view, and are your glasses off? Measure again.</p>
+    <p class="trouble" id="light-words" hidden></p>
+    <p id="sides-words"></p>
     <div class="row">
       <button type="button" class="main" data-restart>Measure again</button>
       <button type="button" class="small" id="show-seen">Check what it found</button>
@@ -237,7 +242,10 @@ dialog .main { background: var(--mark); border-color: var(--mark); color: #14201
 
 <dialog id="live" aria-label="Camera">
   <div class="bar">
-    <p id="live-hint" role="status"></p>
+    <div class="cue">
+      <svg viewBox="0 0 96 96" aria-hidden="true"><use id="live-picture" href="#picture-face"/></svg>
+      <p id="live-hint" role="status"></p>
+    </div>
     <div class="meter"><i id="live-meter"></i></div>
     <div class="now" id="live-now"></div>
   </div>
@@ -247,7 +255,7 @@ dialog .main { background: var(--mark); border-color: var(--mark); color: #14201
   </div>
   <div class="bar"><div class="row">
     <button type="button" id="live-stop">Cancel</button>
-    <button type="button" class="main" id="live-done" hidden>Use this number</button>
+    <button type="button" class="main" id="live-done" hidden>Stop here</button>
   </div></div>
 </dialog>
 
@@ -256,6 +264,26 @@ dialog .main { background: var(--mark); border-color: var(--mark); color: #14201
   <div class="stage"><canvas id="seen-canvas"></canvas></div>
   <div class="bar"><div class="row"><button type="button" class="main" id="seen-close">Close</button></div></div>
 </dialog>
+
+<svg class="pictures" aria-hidden="true">
+  <defs>
+    <g id="head" fill="none" stroke="currentColor" stroke-width="4">
+      <path d="M48 20c-17 0-27 12-27 30 0 21 12 36 27 36s27-15 27-36c0-18-10-30-27-30z"/>
+    </g>
+    <g id="eye-dots" fill="currentColor"><circle cx="38" cy="56" r="3.5"/><circle cx="58" cy="56" r="3.5"/></g>
+    <g id="phone"><rect x="-9" y="-16" width="18" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="4"/></g>
+  </defs>
+  <symbol id="picture-face" viewBox="0 0 96 96"><use href="#head"/><use href="#eye-dots"/><path d="M39 72q9 6 18 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol>
+  <symbol id="picture-card" viewBox="0 0 96 96"><use href="#head"/><use href="#eye-dots"/><path d="M36 0v26a5 5 0 0 0 10 0V0zM52 0v25a5 5 0 0 0 10 0V0z" fill="currentColor"/><rect x="25" y="24" width="46" height="26" rx="3" fill="#ffd02e"/></symbol>
+  <symbol id="picture-corners" viewBox="0 0 96 96"><rect x="10" y="26" width="76" height="48" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><g fill="#ffd02e"><circle cx="16" cy="32" r="8"/><circle cx="80" cy="32" r="8"/><circle cx="16" cy="68" r="8"/><circle cx="80" cy="68" r="8"/></g></symbol>
+  <symbol id="picture-farther" viewBox="0 0 96 96"><circle cx="18" cy="48" r="13" fill="none" stroke="currentColor" stroke-width="4"/><use href="#phone" x="50" y="48"/><path d="M66 48h24M80 38l10 10-10 10" fill="none" stroke="#ffd02e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="picture-nearer" viewBox="0 0 96 96"><circle cx="18" cy="48" r="13" fill="none" stroke="currentColor" stroke-width="4"/><use href="#phone" x="82" y="48"/><path d="M66 48H42M52 38L42 48l10 10" fill="none" stroke="#ffd02e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="picture-light" viewBox="0 0 96 96"><use href="#head" transform="translate(18 8) scale(.8)"/><circle cx="20" cy="22" r="9" fill="#ffd02e"/><path d="M20 4v6M20 34v6M2 22h6M32 22h6M7 9l4 4M29 31l4 4M33 9l-4 4M11 31l-4 4" stroke="#ffd02e" stroke-width="4" stroke-linecap="round"/></symbol>
+  <symbol id="picture-steady" viewBox="0 0 96 96"><use href="#phone" x="48" y="48" transform="translate(-48 -48) scale(2)"/><path d="M14 34q-8 14 0 28M82 34q8 14 0 28" fill="none" stroke="#ffd02e" stroke-width="5" stroke-linecap="round"/></symbol>
+  <symbol id="picture-eyes" viewBox="0 0 96 96"><g fill="none" stroke="currentColor" stroke-width="4"><path d="M6 48q18-20 36 0q-18 20-36 0zM54 48q18-20 36 0q-18 20-36 0z"/></g><circle cx="24" cy="48" r="7" fill="#ffd02e"/><circle cx="72" cy="48" r="7" fill="#ffd02e"/></symbol>
+  <symbol id="picture-done" viewBox="0 0 96 96"><circle cx="48" cy="48" r="38" fill="#ffd02e"/><path d="M30 49l13 13 24-27" fill="none" stroke="#14201c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="picture-paper" viewBox="0 0 96 96"><rect x="14" y="8" width="68" height="80" rx="3" fill="none" stroke="currentColor" stroke-width="4"/><rect x="26" y="20" width="44" height="28" rx="3" fill="#ffd02e"/><circle cx="34" cy="68" r="4" fill="currentColor"/><circle cx="62" cy="68" r="4" fill="currentColor"/></symbol>
+</svg>
 
 <script type="module" src="app.js"></script>
 </body>

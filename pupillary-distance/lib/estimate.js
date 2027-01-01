@@ -10,6 +10,12 @@ export const CARD = { width: 85.6, height: 53.98, corner: 3.18 };
 // 11.64 ± 0.47 mm in women, 11.71 ± 0.42 mm together, and normal from 10.70
 // to 12.58 mm.
 export const IRIS = { usual: 11.71, sd: 0.42 };
+// An iris measured by the card outside this is not believed: two and a half
+// deviations to either side, which also allows for the measuring.
+export const IRIS_NORMAL = [
+  IRIS.usual - 2.5 * IRIS.sd,
+  IRIS.usual + 2.5 * IRIS.sd,
+];
 
 // From an eye's centre of rotation to the middle of its iris.
 export const EYE_TURN_RADIUS = 10.5;
@@ -25,6 +31,23 @@ export const CARD_FRONT = { usual: 14, sd: 12 };
 // A camera's focal length as a share of its picture's diagonal. Front cameras
 // of phones and laptops see 63 to 90 degrees across the diagonal.
 export const FOCAL = { perDiagonal: 0.63, sd: 0.11 };
+
+// How far the bridge of the nose stands in front of the line between the
+// eyes' centres of rotation. A head turned by an angle moves the bridge
+// across the gap between the pupils by this times the angle's sine, so it
+// decides how much of an uneven split is the turn's. People differ, and
+// frames at different turns measure it.
+export const NOSE_FRONT = { usual: 30, sd: 8 };
+// What the finder's turn of a head that faces the lens may be off by, in
+// radians, and the bridge of the nose across the face, in millimetres.
+// Neither shrinks with more frames. With the face off to one side of the
+// picture, the turn is known less well, by this share of the angle it is off.
+const TURN_DOUBT = (1.5 * Math.PI) / 180;
+// From frame to frame the finder's turn jitters by about this much, and the
+// nose point with it, so only turning well beyond it measures the nose.
+const TURN_JITTER = (1 * Math.PI) / 180;
+const ASIDE_DOUBT = 0.25;
+const NOSE_DOUBT = 0.4;
 
 // From an eye's centre of rotation to the plane of a pair of glasses.
 const GLASSES_RADIUS = 27;
@@ -163,7 +186,8 @@ function fitToFar(points, usual, sd) {
   const loose = Math.min(...first.map((t) => t.misfit + t.known));
   const closest = first.find((t) => t.misfit + t.known === loose);
   const spare = data.length - 2;
-  const stretch = spare > 0 ? Math.max(1, Math.sqrt(closest.misfit / spare)) : 1;
+  const stretch =
+    spare > 0 ? Math.max(1, Math.sqrt(closest.misfit / spare)) : 1;
   const tries = tryAll(stretch);
   const least = Math.min(...tries.map((t) => t.misfit + t.known));
   let total = 0;
@@ -183,8 +207,7 @@ function fitToFar(points, usual, sd) {
     a: mean,
     sd: Math.sqrt(Math.max(square / total - mean ** 2, 0)),
     k: kMean / total,
-    span:
-      Math.max(...data.map((d) => d.x)) / Math.min(...data.map((d) => d.x)),
+    span: Math.max(...data.map((d) => d.x)) / Math.min(...data.map((d) => d.x)),
   };
 }
 
@@ -243,6 +266,72 @@ export function irisByCard(frames, focal, behind) {
   );
 }
 
+/**
+ * How much of the gap between the pupils lies on the person's right of the
+ * bridge of the nose, with the head's turn taken away. Each frame has
+ * `rightShare`, the share as the picture shows it; `turn`, how far the head
+ * is turned from the line to the lens, in radians; and `aside`, how far the
+ * face is from the middle of the picture, as an angle. The share in the
+ * picture is the true share plus front / pd × sin(turn), where `front` is
+ * how far the bridge stands in front of the eyes, a little more from near,
+ * since the bridge is nearer the lens than the eyes are. A line through the
+ * frames gives the share at no turn; the less the turn varied, the more
+ * `front` leans on what is usual. Gives the share, its deviation, `front`,
+ * and the frames' usual `aside`.
+ */
+export function bySides(frames, pd, focal) {
+  let points = frames.map((f) => {
+    const distance = (focal * IRIS.usual) / f.iris;
+    return {
+      t: Math.sin(f.turn) / (1 - NOSE_FRONT.usual / distance) / pd,
+      y: f.rightShare,
+    };
+  });
+  const mean = (values) =>
+    values.reduce((sum, v) => sum + v, 0) / values.length;
+  const known = 1 / NOSE_FRONT.sd ** 2;
+  /** The line through the points, given how far they scatter about `front`. */
+  const fit = (scatterAbout) => {
+    const tMean = mean(points.map((p) => p.t));
+    const yMean = mean(points.map((p) => p.y));
+    let tt = 0;
+    let ty = 0;
+    for (const p of points) {
+      tt += (p.t - tMean) ** 2;
+      ty += (p.t - tMean) * (p.y - yMean);
+    }
+    const offs = (front) =>
+      points.map((p) => p.y - yMean - front * (p.t - tMean));
+    const noise = Math.max(scatter(offs(scatterAbout)), 1e-4) ** 2;
+    // What of the turning is more than jitter, as a share.
+    const real = Math.max(
+      0,
+      1 - (points.length * (TURN_JITTER / pd) ** 2) / tt,
+    );
+    const weight = (real * tt) / noise;
+    const front =
+      ((real * ty) / noise + NOSE_FRONT.usual * known) / (weight + known);
+    return {
+      share: yMean - front * tMean,
+      sd: Math.sqrt(noise / points.length + tMean ** 2 / (weight + known)),
+      front,
+      offs: offs(front),
+    };
+  };
+  // Once with the usual front, then about what that found, and last
+  // without the frames that lie far from the line.
+  let found = fit(fit(NOSE_FRONT.usual).front);
+  const wide = 3 * Math.max(scatter(found.offs), 1e-4);
+  points = points.filter((_, i) => Math.abs(found.offs[i]) <= wide);
+  found = fit(found.front);
+  return {
+    share: found.share,
+    sd: found.sd,
+    front: found.front,
+    aside: median(frames.map((f) => f.aside)),
+  };
+}
+
 export const toHalf = (mm) => Math.round(mm * 2) / 2;
 /** A range is never said narrower than it is. */
 export const upToHalf = (mm) => Math.ceil(mm * 2 - 1e-9) / 2;
@@ -255,12 +344,12 @@ const REACH = 2;
 
 // No range by the card is narrower than this to each side: how a lens bends
 // the picture and how the card was held are not in the fit.
-const LEAST_GIVE = 1.5;
+export const LEAST_GIVE = 1.5;
 
 /**
  * Everything the page shows. `frames` are the good frames so far, each with
- * `pupils` and `iris` in pixels, `rightShare` (how much of the gap is on the
- * person's right of the nose), and `card` when a card was found in it.
+ * `pupils` and `iris` in pixels, `rightShare` and `turn` (see bySides), and
+ * `card` when a card was found in it.
  */
 export function measure(all, focal) {
   if (all.length === 0) return null;
@@ -275,14 +364,22 @@ export function measure(all, focal) {
   const iris = byIris(frames, focal);
   const card = withCard.length >= 5 ? byCard(withCard, focal) : null;
   const best = card ?? iris;
-  const rightShare = median(frames.map((f) => f.rightShare));
+  const sides = bySides(frames, best.pd, focal);
   const result = {
     far: best.pd,
     give: card ? Math.max(LEAST_GIVE, REACH * card.sd) : REACH * iris.sd,
-    near:
-      (best.pd * READING_DISTANCE) / (READING_DISTANCE + GLASSES_RADIUS),
-    right: best.pd * rightShare,
-    left: best.pd * (1 - rightShare),
+    near: (best.pd * READING_DISTANCE) / (READING_DISTANCE + GLASSES_RADIUS),
+    right: best.pd * sides.share,
+    left: best.pd * (1 - sides.share),
+    sideGive:
+      REACH *
+      Math.hypot(
+        best.pd * sides.sd,
+        sides.front * Math.hypot(TURN_DOUBT, ASIDE_DOUBT * sides.aside),
+        NOSE_DOUBT,
+        best.sd / 2,
+      ),
+    noseFront: sides.front,
     by: card ? "card" : "iris",
     irisPd: iris.pd,
     irisGive: REACH * iris.sd,
@@ -293,7 +390,7 @@ export function measure(all, focal) {
     Object.assign(result, {
       span: card.span,
       irisWidth: width,
-      scalesAgree: Math.abs(width - IRIS.usual) <= 2.5 * IRIS.sd,
+      scalesAgree: width >= IRIS_NORMAL[0] && width <= IRIS_NORMAL[1],
     });
   }
   return result;

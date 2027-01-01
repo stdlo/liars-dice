@@ -43,8 +43,9 @@ const SHARP_ENOUGH = 0.7;
  * is half hidden or faint is then sized by the other. `starts` are two rough
  * middles, `radius` their rough radius, and `along` the direction from one
  * eye to the other as a unit vector. Gives for each eye its middle, the
- * radius, `edge`, the usual step in brightness across the rim, and `sharp`,
- * from 0 for a blurred rim to 1.
+ * radius, `edge`, the usual step in brightness across the rim, `sharp`,
+ * from 0 for a blurred rim to 1, and `white`, how bright the white of the
+ * eye is beside the iris, from 0 to 255.
  */
 export function findIrises(image, starts, radius, along) {
   const at = reader(image);
@@ -52,8 +53,7 @@ export function findIrises(image, starts, radius, along) {
   const rays = [];
   for (const side of [0, Math.PI]) {
     for (let i = 0; i < ARC_POINTS; i++) {
-      const angle =
-        roll + side + ARC_HALF * ((2 * i) / (ARC_POINTS - 1) - 1);
+      const angle = roll + side + ARC_HALF * ((2 * i) / (ARC_POINTS - 1) - 1);
       rays.push({ x: Math.cos(angle), y: Math.sin(angle) });
     }
   }
@@ -107,12 +107,21 @@ export function findIrises(image, starts, radius, along) {
   // spreads it wider.
   return best.eyes.map((eye) => {
     const whole = edge(eye.x, eye.y, best.r, 3 * reach);
+    const beside = rays
+      .map((ray) =>
+        at(
+          eye.x + ray.x * (best.r + 3 * reach),
+          eye.y + ray.y * (best.r + 3 * reach),
+        ),
+      )
+      .sort((p, q) => p - q);
     return {
       x: eye.x,
       y: eye.y,
       radius: best.r,
       edge: eye.edge,
       sharp: whole > 0 ? eye.edge / whole : 0,
+      white: beside[beside.length >> 1],
     };
   });
 }
