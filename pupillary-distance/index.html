@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>Pupillary distance</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#eef3f0, #0d1513);
+  --sheet: light-dark(#ffffff, #16211e);
+  --ink: light-dark(#10201b, #e6f0ec);
+  --soft: light-dark(#4b5f58, #a3b8b0);
+  --line: light-dark(#c9d6d0, #2f403a);
+  --field: light-dark(#07594a, #0a4a3e);
+  --on-field: #f1fbf7;
+  --mark: #ffd02e;
+  --act: light-dark(#07594a, #ffd02e);
+  --on-act: light-dark(#ffffff, #14201c);
+  --warn: light-dark(#a63a0a, #ffa46b);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 17px/1.5 "Avenir Next", Avenir, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+h1 { font-size: clamp(2.2rem, 10vw, 3.6rem); line-height: 1; font-weight: 700; letter-spacing: -.03em; }
+h2 { font-size: 1.35rem; line-height: 1.2; }
+h3 { font-size: 1.05rem; }
+a { color: inherit; }
+header { background: var(--field); color: var(--on-field); }
+.top {
+  max-width: 940px; margin: auto; padding: 28px 20px 0;
+  display: grid; gap: 12px 40px; justify-items: start;
+}
+.top p { max-width: 34ch; margin-top: 12px; }
+.top svg { width: min(100%, 340px); justify-self: center; display: block; }
+main { max-width: 940px; margin: auto; padding: 24px 20px 64px; display: grid; gap: 36px; }
+main > section { display: grid; gap: 18px; min-width: 0; }
+@media (min-width: 760px) {
+  .top { grid-template-columns: 1fr 340px; align-items: center; }
+  .top svg { grid-row: 1 / 3; grid-column: 2; }
+}
+button {
+  font: inherit; font-size: 17px; min-height: 48px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  padding: 8px 18px; border: 1.5px solid var(--act); color: var(--act);
+  background: transparent; font-weight: 600; cursor: pointer; line-height: 1.2;
+}
+button:disabled { opacity: .5; cursor: default; }
+.main { background: var(--act); color: var(--on-act); }
+.small { min-height: 40px; font-size: 15px; padding: 4px 12px; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.modes { display: flex; gap: 4px; align-self: end; }
+.modes button { border: 0; color: var(--on-field); border-radius: 10px 10px 0 0; padding-inline: 16px; }
+.modes [aria-pressed="true"] { background: var(--page); color: var(--ink); }
+ol { list-style: none; counter-reset: step; display: grid; gap: 10px; max-width: 62ch; }
+ol li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; }
+ol li::before { content: counter(step); font-weight: 700; color: var(--act); }
+.soft { color: var(--soft); font-size: 15px; max-width: 66ch; }
+.trouble { color: var(--warn); font-weight: 600; max-width: 60ch; }
+.stack { display: grid; gap: 10px; }
+.meter { height: 10px; border-radius: 5px; background: #ffffff30; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--mark); transition: width .2s; }
+.loading .meter { background: var(--line); max-width: 460px; }
+.loading .meter i { background: var(--act); }
+
+.answer { background: var(--field); color: var(--on-field); border-radius: 16px; padding: 22px 20px; display: grid; gap: 14px; }
+.big { font-size: clamp(4rem, 22vw, 7rem); line-height: .95; font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.big small { font-size: .26em; letter-spacing: 0; font-weight: 600; white-space: nowrap; }
+.scale { width: 100%; max-width: 560px; display: block; }
+.scale text { font: 600 13px system-ui, sans-serif; fill: var(--on-field); }
+.parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; border-top: 1px solid #ffffff50; padding-top: 14px; }
+.parts dt { font-size: 15px; line-height: 1.25; }
+.parts dd { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.facts { list-style: none; display: grid; max-width: 66ch; }
+.facts li { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.facts b { font-variant-numeric: tabular-nums; }
+.facts .off b { color: var(--warn); }
+.readings { list-style: none; max-width: 460px; }
+.readings li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 8px 0; }
+.readings b { font-size: 1.25rem; font-variant-numeric: tabular-nums; min-width: 96px; }
+.readings span { flex: 1; color: var(--soft); font-size: 15px; }
+details { max-width: 66ch; }
+summary { font-weight: 600; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+details ol { margin: 8px 0 12px; }
+
+dialog {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: #0b1210; color: #eef6f2; overflow: hidden;
+}
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+dialog button { border-color: #ffffff66; color: #fff; padding-inline: 14px; }
+dialog .main { background: var(--mark); border-color: var(--mark); color: #14201c; }
+.bar { padding: 10px 14px; display: grid; gap: 8px; max-width: 760px; width: 100%; margin: auto; }
+.bar p { line-height: 1.25; font-size: 22px; font-weight: 600; min-height: 2.5em; }
+.bar .row { flex-wrap: nowrap; justify-content: space-between; }
+.now { font-variant-numeric: tabular-nums; min-height: 1.5em; color: #cfe3dc; }
+.stage { position: relative; min-height: 0; overflow: hidden; }
+.stage video, .stage canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain;
+}
+.mirror { transform: scaleX(-1); }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1>Pupillary distance</h1>
+      <p>The space between the middles of your eyes, in millimetres. Glasses are made to it. You need a camera and a bank card.</p>
+    </div>
+    <svg viewBox="0 0 320 288" role="img" aria-label="A face with a bank card held flat on the forehead. A line marks the distance between the two pupils.">
+      <path d="M160 16C98 16 52 58 52 130v124q0 22 22 22h172q22 0 22-22V130C268 58 222 16 160 16" fill="#04382f"/>
+      <path d="M62 128c-14-4-20 8-17 24 3 18 11 27 21 26M258 128c14-4 20 8 17 24-3 18-11 27-21 26" fill="#e9b892"/>
+      <path d="M62 116c0-52 40-84 98-84s98 32 98 84c0 34-2 68-12 94-14 36-48 64-86 64s-72-28-86-64c-10-26-12-60-12-94z" fill="#f4cba8"/>
+      <path d="M93 146q22-13 46-3M181 143q24-10 46 3" fill="none" stroke="#5a3a26" stroke-width="6" stroke-linecap="round"/>
+      <g>
+        <path d="M91 168q25-23 50 0q-25 19-50 0zM179 168q25-23 50 0q-25 19-50 0z" fill="#fff"/>
+        <circle cx="116" cy="167" r="8.3" fill="#2f7d6b"/><circle cx="204" cy="167" r="8.3" fill="#2f7d6b"/>
+        <circle cx="116" cy="167" r="3.6" fill="#10201b"/><circle cx="204" cy="167" r="3.6" fill="#10201b"/>
+        <path d="M91 168q25-23 50 0M179 168q25-23 50 0" fill="none" stroke="#5a3a26" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <path d="M163 158c1 14 9 22 7 29-2 5-14 6-20 2" fill="none" stroke="#c98f68" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M135 243q25 13 50 0" fill="none" stroke="#a8543f" stroke-width="5" stroke-linecap="round"/>
+      <rect x="99" y="54" width="122" height="77" rx="5" fill="#ffd02e"/>
+      <rect x="99" y="66" width="122" height="15" fill="#10201b"/>
+      <rect x="110" y="93" width="22" height="16" rx="3" fill="#b98700"/>
+      <path d="M144 98h62M144 108h40" stroke="#b98700" stroke-width="4"/>
+      <g stroke="#07594a" stroke-width="2.5" fill="none">
+        <path d="M116 179v42M204 179v42M118 212h84M125 206l-7 6 7 6M195 206l7 6-7 6"/>
+      </g>
+      <rect x="140" y="200" width="40" height="24" rx="12" fill="#07594a"/>
+      <text x="160" y="217.500" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" font-family="system-ui, sans-serif">PD</text>
+    </svg>
+    <div class="modes">
+      <button type="button" data-mode="face" aria-pressed="true">Measure me</button>
+      <button type="button" data-mode="paper" aria-pressed="false">Check it on paper</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="setup-face">
+    <h2>Three things, then the camera does the rest</h2>
+    <ol>
+      <li>Take your glasses off. Face a window or a good light.</li>
+      <li>Hold a bank card flat on your forehead, just above your eyebrows, as in the drawing. Fingers on its edges only.</li>
+      <li>Look into the camera’s little lens and follow the words on the screen.</li>
+    </ol>
+  </section>
+
+  <section id="setup-paper" hidden>
+    <h2>See for yourself that it works</h2>
+    <ol>
+      <li>Draw two dots on white paper with a dark pen, each as big as a pea. Measure between their middles with a ruler; about 60 mm is good.</li>
+      <li>Lay a bank card flat on the sheet, just above the dots, long side level.</li>
+      <li>Hold the camera over it. It measures three times, and you move the camera a little between them.</li>
+      <li>All three should say what your ruler says.</li>
+    </ol>
+  </section>
+
+  <section id="start">
+    <div class="row">
+      <button type="button" class="main" id="open-camera">Open the camera</button>
+    </div>
+    <div class="loading stack" id="loading" hidden>
+      <p id="loading-words" role="status"></p>
+      <div class="meter"><i id="loading-meter"></i></div>
+    </div>
+    <p class="trouble" id="trouble" role="alert" hidden></p>
+    <p class="soft">Your video never leaves this device and is not kept. The first time, the page fetches its eye finder, about 14 MB.</p>
+  </section>
+
+  <section id="face-result" hidden tabindex="-1">
+    <div class="answer">
+      <h2>Your distance PD</h2>
+      <p class="big"><span id="far"></span> <small>mm ± <span id="give"></span></small></p>
+      <p id="range"></p>
+      <svg class="scale" id="scale" viewBox="0 0 560 64" role="img"></svg>
+      <dl class="parts">
+        <div><dt>Right eye to nose</dt><dd id="right"></dd></div>
+        <div><dt>Left eye to nose</dt><dd id="left"></dd></div>
+        <div><dt>For reading at 40 cm</dt><dd id="near"></dd></div>
+      </dl>
+    </div>
+    <p class="trouble" id="disagree" hidden></p>
+    <p class="soft">The two sides are less sure than the whole: a small turn of the head shifts them.</p>
+    <div class="row">
+      <button type="button" class="main" data-restart>Measure again</button>
+      <button type="button" class="small" id="show-seen">Check what it found</button>
+    </div>
+    <h3>Two rulers that do not depend on each other</h3>
+    <ul class="facts" id="checks"></ul>
+  </section>
+
+  <section id="paper-result" hidden tabindex="-1">
+    <div class="answer">
+      <h2>Between the dots</h2>
+      <p class="big"><span id="paper-measured"></span> <small>mm</small></p>
+      <p id="paper-words"></p>
+    </div>
+    <ul class="readings" id="paper-takes"></ul>
+    <div class="row">
+      <button type="button" class="main" data-restart>Check again</button>
+    </div>
+  </section>
+
+  <section id="history" hidden>
+    <h2>Your readings</h2>
+    <p id="agreement"></p>
+    <ul class="readings" id="readings"></ul>
+  </section>
+
+  <section>
+    <details>
+      <summary>Another check: a mirror and a ruler</summary>
+      <ol>
+        <li>Stand an arm’s length from a mirror. Hold a ruler level against your eyebrows, its numbers to the mirror.</li>
+        <li>Shut your right eye. In the mirror, slide the ruler until its zero is over the middle of your open left eye.</li>
+        <li>Keep the ruler still. Now shut your left eye and open your right one.</li>
+        <li>Read the ruler over the middle of your right eye. That number is your distance PD.</li>
+        <li>Do it three times. It should land inside the range this page gave.</li>
+      </ol>
+    </details>
+    <p class="soft">Proved on computer-drawn faces, on photographs of real faces for steadiness only, and by the paper check above; not yet on real people against an optician’s instrument. This is a check. It does not replace an optician’s pupillometer.</p>
+    <p class="soft">Eye finding by MediaPipe Face Landmarker, © Google, Apache License 2.0: <a href="mediapipe/NOTICE.txt">notice</a>.</p>
+  </section>
+</main>
+
+<dialog id="live" aria-label="Camera">
+  <div class="bar">
+    <p id="live-hint" role="status"></p>
+    <div class="meter"><i id="live-meter"></i></div>
+    <div class="now" id="live-now"></div>
+  </div>
+  <div class="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+  </div>
+  <div class="bar"><div class="row">
+    <button type="button" id="live-stop">Cancel</button>
+    <button type="button" class="main" id="live-done" hidden>Use this number</button>
+  </div></div>
+</dialog>
+
+<dialog id="seen-dialog" aria-label="What it found">
+  <div class="bar"><p>The rings should sit on the edges of your irises, and the box on the edges of the card.</p></div>
+  <div class="stage"><canvas id="seen-canvas"></canvas></div>
+  <div class="bar"><div class="row"><button type="button" class="main" id="seen-close">Close</button></div></div>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liar's dice cup</title>
+<meta name="claude:search" content="A personal dice cup for playing Liar's Dice in person with other people. Roll up to six 3D dice by tapping or shaking the phone, cover them with a lid so nobody else can see, and open pop-up sheets for the table setup, the odds that a bid is true, and a choice of four colour themes. One screen with a felt tray and no scrolling. Also known as Perudo, Dudo or pirate's dice.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{ /* one screen, phone-first: tray fills the middle, actions under it, details in bottom sheets. Four skins swap these tokens. */
+  color-scheme:dark;
+  --ink:#0d2326; --panel:#143236; --felt:#1b5552; --felt2:#23706b; --felt3:#123f3e; --rim:#5a3a1c;
+  --text:#efe5cc; --accent:#d2a24a; --on-accent:#2a1a05; --muted:#9db4b1; --line:#2b4c50;
+  --pip:#0b0b0b; --wildpip:#c23a2f; --good:#6fc48d; --warn:#e0b34f; --bad:#e2695d;
+  --display:"Pirata One","Alegreya Sans",Georgia,serif; --body:"Alegreya Sans","Trebuchet MS",system-ui,sans-serif;
+}
+:root[data-skin="casino"]{--ink:#190e10;--panel:#2a1719;--felt:#0f6b3c;--felt2:#178a4e;--felt3:#0a4a29;--rim:#2b1a12;
+  --text:#f3ead7;--accent:#e3b23c;--on-accent:#2b1c02;--muted:#c2a9a4;--line:#47282b;--pip:#fff6e6;--wildpip:#ffd23f}
+:root[data-skin="midnight"]{--ink:#0e1020;--panel:#181b33;--felt:#2a2f6b;--felt2:#3a4190;--felt3:#1b1e47;--rim:#0b0c18;
+  --text:#e8eaf6;--accent:#9fb4ff;--on-accent:#10132b;--muted:#9aa0c3;--line:#2c3157;--pip:#ffd76a;--wildpip:#ff7a6b}
+:root[data-skin="daylight"]{color-scheme:light;--ink:#eef0ea;--panel:#ffffff;--felt:#7fa58a;--felt2:#96ba9f;--felt3:#5f8a6f;--rim:#3c4a5e;
+  --text:#1d2433;--accent:#27407a;--on-accent:#ffffff;--muted:#5a6272;--line:#d3d7cf;--pip:#1d2433;--wildpip:#c8352b;
+  --good:#3f9d63;--warn:#d39a1e;--bad:#d24f43}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font-family:var(--body);font-size:17px;line-height:1.35}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{height:100%;max-width:460px;margin:0 auto;padding:10px 16px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+h1{font-family:var(--display);font-weight:400;font-size:28px;letter-spacing:.5px;margin:0;line-height:1;color:var(--accent)}
+</style>
+<header>
+  <h1>Liar's Dice Cup</h1>
+  <claude-share></claude-share>
+</header>
+
+<style>
+.stage{position:relative;flex:1 1 auto;min-height:190px;perspective:900px;perspective-origin:50% 20%;border-radius:18px;user-select:none;-webkit-user-select:none}
+.tray{position:absolute;inset:0 10px 12px;transform-origin:50% 100%;transform:rotateX(20deg);transform-style:preserve-3d;border-radius:16px;
+  background:radial-gradient(120% 90% at 50% 30%,var(--felt2) 0%,var(--felt) 55%,var(--felt3) 100%);
+  box-shadow:0 0 0 6px var(--rim),0 0 0 8px var(--accent),0 14px 22px rgba(0,0,0,.4)}
+.hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#fff;font-size:18px;opacity:.8}
+.shadow{position:absolute;left:0;top:0;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,.28) 55%,rgba(0,0,0,0))}
+.die{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transform-style:preserve-3d;will-change:transform}
+.face{position:absolute;inset:-.4px;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-color:#f4ecd4;
+  border:1px solid rgba(0,0,0,.22);border-radius:5%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:15%}
+.pip{width:74%;height:74%;border-radius:50%;place-self:center;background:var(--pip)}
+.wild .f1 .pip,.mini.one.wildon .pip{background:var(--wildpip)}
+.f1{transform:translateZ(var(--h))}.f6{transform:rotateY(180deg) translateZ(var(--h))}
+.f2{transform:rotateY(90deg) translateZ(var(--h))}.f5{transform:rotateY(-90deg) translateZ(var(--h))}
+.f3{transform:rotateX(90deg) translateZ(var(--h))}.f4{transform:rotateX(-90deg) translateZ(var(--h))}
+.lid{position:absolute;inset:0;border-radius:18px;border:0;display:none;place-items:center;text-align:center;padding:20px;color:#f1e6cf;
+  background:repeating-linear-gradient(115deg,#4a2c16 0 14px,#51321a 14px 28px);
+  box-shadow:inset 0 0 0 3px var(--accent);transition:opacity .12s}
+.lid b{display:block;font-family:var(--display);font-weight:400;font-size:30px}
+.covered .lid{display:grid}
+.covered.peek .lid{opacity:0}
+.lid.rattle{animation:rattle .12s linear 8}
+@keyframes rattle{25%{transform:translate(3px,-2px) rotate(.6deg)}75%{transform:translate(-3px,2px) rotate(-.6deg)}}
+.hand{flex:none;margin:0;min-height:23px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.hand strong{color:var(--text);letter-spacing:.35em;font-weight:800}
+</style>
+<div class="stage" id="stage">
+  <div class="tray" id="tray"><div class="hint" id="hint">Tap Roll to start the round.</div></div>
+  <button class="lid" id="lid" type="button" aria-label="Dice are covered. Hold to peek."><div><b>Covered</b><span>Hold here to peek</span></div></button>
+</div>
+<p class="hand" id="hand"></p>
+
+<style>
+.actions{flex:none;display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.btn{border:0;border-radius:14px;padding:14px 12px;font-weight:800;font-size:19px}
+.btn.roll{background:var(--accent);color:var(--on-accent);box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.btn.roll:active{transform:translateY(3px);box-shadow:0 1px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.btn.cover{background:var(--panel);box-shadow:inset 0 0 0 2px var(--line)}
+.btn[disabled]{opacity:.6}
+.nav{flex:none;display:grid;grid-template-columns:1fr 1.25fr .8fr;gap:8px}
+.nav button{border:0;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);padding:8px 8px;text-align:left;min-width:0}
+.nav small{display:block;color:var(--muted);font-size:13px;line-height:1.1}
+.nav span{display:block;font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+</style>
+<section class="actions">
+  <button class="btn roll" id="roll" type="button">Roll</button>
+  <button class="btn cover" id="cover" type="button" aria-pressed="false">Cover</button>
+</section>
+<nav class="nav" aria-label="More">
+  <button type="button" data-open="tableSheet"><small>Table</small><span id="navTable">5 of 20 dice</span></button>
+  <button type="button" data-open="bidSheet"><small>Bid odds</small><span id="navBid">4 fives</span></button>
+  <button type="button" data-open="optSheet"><small>Options</small><span>Theme</span></button>
+</nav>
+
+</main>
+
+<style>
+dialog{margin:auto auto 0;width:100%;max-width:460px;max-height:88%;border:0;padding:0;border-radius:18px 18px 0 0;background:var(--panel);color:var(--text);box-shadow:0 -8px 30px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.sheet{padding:14px 16px 18px;display:flex;flex-direction:column;gap:12px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h2{font-family:var(--display);font-weight:400;font-size:24px;margin:0;color:var(--accent);letter-spacing:.4px}
+.done{border:0;border-radius:999px;padding:7px 16px;background:var(--accent);color:var(--on-accent);font-weight:800}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lbl{font-weight:500}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:42px;height:42px;border-radius:12px;border:0;background:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-size:24px;font-weight:700;line-height:1}
+.step output{min-width:40px;text-align:center;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.switch{display:flex;align-items:center;gap:10px}
+.switch input{width:22px;height:22px;accent-color:var(--accent)}
+.faces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
+.mini{aspect-ratio:1;border:1px solid rgba(0,0,0,.25);border-radius:16%;background:#f4ecd4;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;opacity:.45}
+.mini[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 3px var(--accent)}
+.odds{background:var(--ink);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.big{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.big output{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.pill{border-radius:999px;padding:4px 12px;font-weight:800;font-size:15px;color:#10201f}
+.bar{height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:999px}
+.facts,.note{margin:0;color:var(--muted);font-size:15.5px;font-variant-numeric:tabular-nums}
+.note{font-size:14.5px}
+.skins{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.skin{border:0;border-radius:12px;padding:10px;background:var(--ink);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:10px;font-weight:700;text-align:left}
+.skin[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--accent)}
+.sw{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;box-shadow:0 0 0 2px var(--sw-rim)}
+.sw i{width:15px;height:15px;border-radius:3px}
+.shake{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:15.5px}
+.shake button{flex:none;border:0;border-radius:999px;padding:8px 14px;background:transparent;box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent);font-weight:700}
+.shake.on{color:var(--good)}
+</style>
+
+<dialog id="tableSheet" aria-labelledby="tableH"><div class="sheet">
+  <div class="sheet-head"><h2 id="tableH">The table</h2><button class="done" type="button" data-close>Done</button></div>
+  <div class="row"><span class="lbl">Your dice</span>
+    <div class="step"><button type="button" data-step="mine" data-d="-1" aria-label="One fewer of your dice">−</button><output id="mineOut">5</output><button type="button" data-step="mine" data-d="1" aria-label="One more of your dice">+</button></div></div>
+  <div class="row"><span class="lbl">All dice in play, yours included</span>
+    <div class="step"><button type="button" data-step="total" data-d="-1" aria-label="One fewer die in play">−</button><output id="totalOut">20</output><button type="button" data-step="total" data-d="1" aria-label="One more die in play">+</button></div></div>
+  <label class="switch" for="wild"><input type="checkbox" id="wild" checked> Ones are wild</label>
+  <p class="note">Changing your dice clears your hand, so do it between rounds.</p>
+</div></dialog>
+
+<dialog id="bidSheet" aria-labelledby="bidH"><div class="sheet">
+  <div class="sheet-head"><h2 id="bidH">Is the bid true?</h2><button class="done" type="button" data-close>Done</button></div>
+  <div class="row"><span class="lbl">Bid: how many</span>
+    <div class="step"><button type="button" data-step="qty" data-d="-1" aria-label="Lower the bid count">−</button><output id="qtyOut">4</output><button type="button" data-step="qty" data-d="1" aria-label="Raise the bid count">+</button></div></div>
+  <div class="faces" id="faces" role="group" aria-label="Bid face"></div>
+  <div class="odds">
+    <div class="big"><output id="pct">–</output><span class="pill" id="verdict"></span></div>
+    <div class="bar"><i id="barFill"></i></div>
+    <p class="facts" id="facts"></p>
+  </div>
+  <p class="note">Odds use your own dice plus chance for everyone else's. They can't account for bluffing.</p>
+</div></dialog>
+
+<dialog id="optSheet" aria-labelledby="optH"><div class="sheet">
+  <div class="sheet-head"><h2 id="optH">Options</h2><button class="done" type="button" data-close>Done</button></div>
+  <span class="lbl">Theme</span>
+  <div class="skins" id="skins" role="group" aria-label="Theme">
+    <button class="skin" type="button" data-skin="ship" style="--sw-rim:#d2a24a"><span class="sw" style="background:#1b5552"><i style="background:#f4ecd4"></i></span>Ship's table</button>
+    <button class="skin" type="button" data-skin="casino" style="--sw-rim:#e3b23c"><span class="sw" style="background:#0f6b3c"><i style="background:#d6282f"></i></span>Casino</button>
+    <button class="skin" type="button" data-skin="midnight" style="--sw-rim:#9fb4ff"><span class="sw" style="background:#2a2f6b"><i style="background:#3a3f58"></i></span>Midnight</button>
+    <button class="skin" type="button" data-skin="daylight" style="--sw-rim:#27407a"><span class="sw" style="background:#7fa58a"><i style="background:#ffffff"></i></span>Daylight</button>
+  </div>
+  <span class="lbl">Shake to roll</span>
+  <div class="shake" id="shakeRow">
+    <span id="shakeMsg">Roll by shaking your phone.</span>
+    <button id="shakeBtn" type="button">Turn on shake</button>
+  </div>
+</div></dialog>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const TARGET = {1:[0,0],6:[0,180],2:[0,-90],5:[0,90],3:[-90,0],4:[90,0]}; // [rotateX, rotateY] that brings the face up
+const DIE = {ship:[248,240,216], casino:[222,44,52], midnight:[74,80,112], daylight:[255,255,255]};
+const S = 58, H = S/2, R = S*0.74, WALL = S*0.9, KEY = 'liars-dice-cup-v1';
+const tray = $('tray'), stage = $('stage');
+tray.style.setProperty('--s', S+'px'); tray.style.setProperty('--h', H+'px');
+
+let st = {mine:5, total:20, wild:true, qty:4, face:5, values:[], covered:false, skin:'ship'};
+let dice = [], rolling = false, last = 0, W = 0, Ht = 0, shakeOn = false;
+
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+function load(d){
+  let s = d && typeof d.mine === 'number' ? d : null;
+  if(!s){ try{ s = JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){} }
+  if(s && typeof s.mine === 'number'){
+    st.mine = clamp(s.mine|0,1,6); st.total = clamp(s.total|0,st.mine,60); st.wild = !!s.wild;
+    st.qty = clamp(s.qty|0,1,60); st.face = clamp(s.face|0,1,6); st.covered = !!s.covered;
+    st.skin = DIE[s.skin] ? s.skin : 'ship';
+    st.values = Array.isArray(s.values) ? s.values.filter(v=>v>=1&&v<=6).slice(0,st.mine) : [];
+    if(st.values.length !== st.mine) st.values = [];
+  }
+}
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function rnd(a,b){ return a + Math.random()*(b-a); }
+function d6(){ const u = new Uint8Array(1); do{ crypto.getRandomValues(u); }while(u[0] >= 252); return u[0]%6 + 1; }
+function pipHTML(v){ let h=''; for(let i=0;i<9;i++) h += PIPS[v].includes(i) ? '<i class="pip" style="grid-area:'+(Math.floor(i/3)+1)+'/'+(i%3+1)+'"></i>' : ''; return h; }
+function measure(){ W = tray.clientWidth; Ht = tray.clientHeight; }
+
+/* ---------- dice ---------- */
+function buildDice(){
+  dice.forEach(d => { d.el.remove(); d.sh.remove(); });
+  dice = []; measure();
+  for(let i=0;i<st.mine;i++){
+    const el = document.createElement('div'); el.className = 'die';
+    const faces = [];
+    for(let v=1;v<=6;v++){ const f = document.createElement('div'); f.className = 'face f'+v; f.innerHTML = pipHTML(v); el.appendChild(f); faces.push(f); }
+    const sh = document.createElement('div'); sh.className = 'shadow'; sh.style.width = sh.style.height = S*1.5+'px';
+    tray.append(sh, el);
+    const rows = Math.ceil(st.mine/3), c = i%3, r = Math.floor(i/3);
+    const inRow = r === rows-1 ? st.mine - r*3 : 3;
+    const v = st.values[i] || 1, t = TARGET[v];
+    dice.push({el, sh, faces, lq:[-1,-1,-1,-1,-1,-1], v, x: W*(c+1)/(inRow+1) + rnd(-8,8), y: Ht*(r+1)/(rows+1) + rnd(-8,8), z:0, vx:0, vy:0,
+      rx:t[0], ry:t[1], rz:rnd(-40,40), a0:[0,0,0], a1:[0,0,0], t:0, T:0});
+  }
+  separate(12); draw();
+}
+function draw(){
+  const has = st.values.length === st.mine, vis = has || rolling ? '' : 'none', base = DIE[st.skin], D = Math.PI/180;
+  $('hint').style.display = has || rolling ? 'none' : '';
+  for(const d of dice){
+    if(d.vis !== vis){ d.vis = vis; d.el.style.display = d.sh.style.display = vis; }
+    if(vis) continue;
+    const ca=Math.cos(d.rx*D), sa=Math.sin(d.rx*D), cb=Math.cos(d.ry*D), sb=Math.sin(d.ry*D), cc=Math.cos(d.rz*D), sc=Math.sin(d.rz*D);
+    // rotation = Rz * Rx * Ry; columns are where the die's x, y, z axes point
+    const xx=cc*cb-sc*sa*sb, xy=sc*cb+cc*sa*sb, xz=-ca*sb;
+    const yx=-sc*ca,         yy=cc*ca,          yz=sa;
+    const zx=cc*sb+sc*sa*cb, zy=sc*sb-cc*sa*cb, zz=ca*cb;
+    const lift = H*(Math.abs(xz)+Math.abs(yz)+Math.abs(zz)) - H; // keep the lowest corner on the felt
+    const up = lift + d.z;
+    d.el.style.transform = 'translate3d('+(d.x-H).toFixed(1)+'px,'+(d.y-H).toFixed(1)+'px,'+(H+up+2).toFixed(1)+'px) rotateZ('+d.rz.toFixed(1)+'deg) rotateX('+d.rx.toFixed(1)+'deg) rotateY('+d.ry.toFixed(1)+'deg)';
+    // faces 1..6 point along +z, +x, -y, +y, -x, -z
+    const nz = [zz, xz, -yz, yz, -xz, -zz];
+    const li = [-0.36*zx-0.46*zy+0.81*zz, -0.36*xx-0.46*xy+0.81*xz, 0.36*yx+0.46*yy-0.81*yz];
+    for(let f=0;f<6;f++){
+      if(nz[f] < -0.25) continue;                       // facing the felt: nobody sees it
+      const dot = f===0?li[0]:f===1?li[1]:f===2?li[2]:f===3?-li[2]:f===4?-li[1]:-li[0];
+      const q = Math.round(Math.min(1, 0.52 + 0.6*Math.max(0,dot))*14);
+      if(q !== d.lq[f]){ d.lq[f] = q; const l = q/14;
+        d.faces[f].style.backgroundColor = 'rgb('+Math.round(base[0]*l)+','+Math.round(base[1]*l)+','+Math.round(base[2]*l)+')'; }
+    }
+    const k = 1 + up/80;
+    d.sh.style.transform = 'translate3d('+(d.x-S*0.75+5+up*0.2).toFixed(1)+'px,'+(d.y-S*0.75+7+up*0.3).toFixed(1)+'px,1px) scale('+k.toFixed(2)+')';
+    d.sh.style.opacity = (1/(k*k)).toFixed(2);
+  }
+}
+function separate(passes){
+  for(let p=0;p<passes;p++){
+    for(let i=0;i<dice.length;i++){
+      const a = dice[i];
+      for(let j=i+1;j<dice.length;j++){
+        const b = dice[j]; let dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx,dy)||0.01;
+        if(dist < 2*R){
+          const nx=dx/dist, ny=dy/dist, push=(2*R-dist)/2;
+          a.x-=nx*push; a.y-=ny*push; b.x+=nx*push; b.y+=ny*push;
+          const va=a.vx*nx+a.vy*ny, vb=b.vx*nx+b.vy*ny;
+          if(va-vb>0){ a.vx+=(vb-va)*nx; a.vy+=(vb-va)*ny; b.vx+=(va-vb)*nx; b.vy+=(va-vb)*ny; }
+        }
+      }
+      const mx = Math.min(WALL, W/2), my = Math.min(WALL, Ht/2);
+      if(a.x<mx){a.x=mx;a.vx=Math.abs(a.vx)*.7} if(a.x>W-mx){a.x=W-mx;a.vx=-Math.abs(a.vx)*.7}
+      if(a.y<my){a.y=my;a.vy=Math.abs(a.vy)*.7} if(a.y>Ht-my){a.y=Ht-my;a.vy=-Math.abs(a.vy)*.7}
+    }
+  }
+}
+function roll(){
+  if(rolling) return;
+  const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  st.values = Array.from({length:st.mine}, d6);
+  measure();
+  dice.forEach((d,i) => {
+    d.v = st.values[i]; const t = TARGET[d.v];
+    d.x = W*(i+1)/(dice.length+1) + rnd(-10,10); d.y = Ht - WALL - rnd(0,20);
+    const ang = rnd(-Math.PI*0.8,-Math.PI*0.2), sp = rnd(800,1300);
+    d.vx = Math.cos(ang)*sp; d.vy = Math.sin(ang)*sp;
+    d.t = 0; d.T = rnd(1.0,1.4);
+    d.a0 = [d.rx%360, d.ry%360, d.rz%360];
+    const turns = () => 360*(2+Math.floor(Math.random()*2))*(Math.random()<.5?-1:1);
+    d.a1 = [t[0]+turns(), t[1]+turns(), rnd(-180,180)+turns()/2];
+    if(reduce){ d.rx=t[0]; d.ry=t[1]; d.rz=rnd(-40,40); d.vx=d.vy=0; d.y = Ht/2 + rnd(-40,40); }
+  });
+  save();
+  try{ navigator.vibrate && navigator.vibrate(25); }catch(e){}
+  if(st.covered){ const l=$('lid'); l.classList.remove('rattle'); void l.offsetWidth; l.classList.add('rattle'); }
+  if(reduce){ separate(12); draw(); refresh(); return; }
+  rolling = true; $('roll').disabled = true; last = 0; refresh();
+  if(st.covered){ setTimeout(finish, 900); return; }      // under the lid nothing is visible, so skip the animation
+  draw(); requestAnimationFrame(tick);
+}
+function settleAll(){ for(const d of dice){ const t = TARGET[d.v]; d.rx=d.a1[0]; d.ry=d.a1[1]; d.rz=d.a1[2]; d.vx=d.vy=0; d.z=0;
+  if(st.covered){ d.x = rnd(WALL,W-WALL); d.y = rnd(WALL,Ht-WALL); } } }
+function finish(){
+  settleAll(); separate(14); rolling = false; $('roll').disabled = false; draw();
+  try{ navigator.vibrate && navigator.vibrate([15,40,15]); }catch(e){}
+  refresh();
+}
+function tick(now){
+  if(!rolling) return;
+  const dt = last ? Math.min(.034,(now-last)/1000) : .016; last = now; let moving = false;
+  for(const d of dice){
+    d.t += dt; const p = Math.min(1,d.t/d.T), e = 1-Math.pow(1-p,4);
+    d.rx = d.a0[0]+(d.a1[0]-d.a0[0])*e; d.ry = d.a0[1]+(d.a1[1]-d.a0[1])*e; d.rz = d.a0[2]+(d.a1[2]-d.a0[2])*e;
+    d.z = Math.abs(Math.sin(p*Math.PI*3.5))*Math.pow(1-p,2.5)*34;
+    const f = Math.exp(-(p<1?2.4:9)*dt); d.vx*=f; d.vy*=f;
+    d.x += d.vx*dt; d.y += d.vy*dt;
+    if(p<1 || Math.hypot(d.vx,d.vy)>6) moving = true;
+  }
+  separate(2);
+  if(moving){ draw(); requestAnimationFrame(tick); } else finish();
+}
+
+/* ---------- odds ---------- */
+function choose(n,k){ let r=1; for(let i=1;i<=k;i++) r = r*(n-k+i)/i; return r; }
+function binom(n,k,p){ return choose(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k); }
+const NAMES = ['','ones','twos','threes','fours','fives','sixes'];
+function refresh(){
+  const has = st.values.length === st.mine && !rolling;
+  stage.classList.toggle('covered', st.covered);
+  tray.classList.toggle('wild', st.wild);
+  $('cover').textContent = st.covered ? 'Uncover' : 'Cover';
+  $('cover').setAttribute('aria-pressed', String(st.covered));
+  $('mineOut').textContent = st.mine; $('totalOut').textContent = st.total; $('qtyOut').textContent = st.qty;
+  $('wild').checked = st.wild;
+  $('hint').textContent = shakeOn ? 'Shake your phone or tap Roll to start the round.' : 'Tap Roll to start the round.';
+  document.querySelectorAll('.mini').forEach(b => {
+    b.setAttribute('aria-pressed', String(+b.dataset.face === st.face));
+    b.classList.toggle('wildon', st.wild);
+  });
+  document.querySelectorAll('.skin').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.skin === st.skin)));
+  const hand = $('hand');
+  if(!has) hand.textContent = rolling ? 'Rolling…' : '';
+  else if(st.covered) hand.textContent = 'Your hand is hidden.';
+  else { hand.textContent = 'Your hand '; const s = document.createElement('strong'); s.textContent = st.values.slice().sort().join(''); hand.appendChild(s); }
+
+  const wildCounts = st.wild && st.face !== 1, p = wildCounts ? 1/3 : 1/6;
+  const others = st.total - st.mine;
+  const own = has ? st.values.filter(v => v === st.face || (wildCounts && v === 1)).length : 0;
+  const ownWild = has && wildCounts ? st.values.filter(v => v === 1).length : 0;
+  const need = st.qty - own;
+  let atLeast = 0, exact = 0;
+  for(let k=0;k<=others;k++){ const b = binom(others,k,p); if(k>=need) atLeast += b; if(k===need) exact = b; }
+  const pct = Math.round(atLeast*100);
+  const pctTxt = (atLeast>0 && pct===0 ? '<1' : atLeast<1 && pct===100 ? '>99' : pct) + '%';
+  $('pct').textContent = pctTxt;
+  const v = $('verdict'), col = atLeast>=.65 ? 'var(--good)' : atLeast>=.35 ? 'var(--warn)' : 'var(--bad)';
+  v.textContent = atLeast>=.65 ? 'Probably true' : atLeast>=.35 ? 'Toss-up' : 'Probably a bluff';
+  v.style.background = col; $('barFill').style.background = col; $('barFill').style.width = Math.max(2,atLeast*100)+'%';
+  const holdTxt = !has ? 'Roll to count your own dice in. ' :
+    st.covered ? 'Your dice are counted in. ' :
+    'You hold ' + own + (ownWild ? ' (' + ownWild + ' wild)' : '') + '. ';
+  const needTxt = need <= 0 ? 'Your hand alone covers it. ' :
+    need > others ? 'There aren\'t enough other dice for it. ' :
+    'Needs ' + need + ' more from the other ' + others + '. ';
+  $('facts').textContent = 'Bid: ' + st.qty + ' ' + NAMES[st.face] + '. ' + holdTxt + needTxt +
+    'Expect about ' + (own + others*p).toFixed(1) + ' on the table. Exactly ' + st.qty + ': ' + Math.round(exact*100) + '%.';
+  $('navTable').textContent = st.mine + ' of ' + st.total + ' dice';
+  const nb = $('navBid'); nb.textContent = '';
+  if(!st.covered){ const dot = document.createElement('i'); dot.className = 'dot'; dot.style.background = col; nb.appendChild(dot); } // the % hints at your hand, so it hides with the dice
+  nb.appendChild(document.createTextNode(st.qty + ' ' + NAMES[st.face] + (st.covered ? '' : ' · ' + pctTxt)));
+}
+function applySkin(){
+  if(st.skin === 'ship') document.documentElement.removeAttribute('data-skin'); else document.documentElement.setAttribute('data-skin', st.skin);
+  const b = DIE[st.skin]; document.querySelectorAll('.mini').forEach(m => m.style.background = 'rgb('+b+')');
+  dice.forEach(d => d.lq.fill(-1)); draw();
+}
+
+/* ---------- controls ---------- */
+const facesEl = $('faces');
+for(let v=1;v<=6;v++){
+  const b = document.createElement('button'); b.type='button'; b.className='mini'+(v===1?' one':''); b.dataset.face=v; b.id='face'+v;
+  b.setAttribute('aria-label','Bid on '+v+'s'); b.innerHTML = pipHTML(v);
+  b.addEventListener('click', () => { st.face=v; save(); refresh(); });
+  facesEl.appendChild(b);
+}
+document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.step, d = +b.dataset.d;
+  if(k==='mine'){
+    if(rolling) return;
+    const n = clamp(st.mine+d,1,6); if(n===st.mine) return;
+    st.total = clamp(st.total+(n-st.mine), n, 60); st.mine = n; st.values = []; buildDice();
+  } else if(k==='total') st.total = clamp(st.total+d, st.mine, 60);
+  else st.qty = clamp(st.qty+d, 1, 60);
+  save(); refresh();
+}));
+document.querySelectorAll('.skin').forEach(b => b.addEventListener('click', () => { st.skin = b.dataset.skin; save(); applySkin(); refresh(); }));
+document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const d = $(b.dataset.open); if(d.showModal) d.showModal(); else d.setAttribute('open',''); }));
+document.querySelectorAll('dialog').forEach(d => {
+  const shut = () => { if(d.close) d.close(); else d.removeAttribute('open'); };
+  d.querySelector('[data-close]').addEventListener('click', shut);
+  d.addEventListener('click', e => { if(e.target === d) shut(); });
+});
+$('wild').addEventListener('change', e => { st.wild = e.target.checked; save(); refresh(); });
+$('roll').addEventListener('click', roll);
+$('cover').addEventListener('click', () => { st.covered = !st.covered; stage.classList.remove('peek'); save(); refresh(); });
+const lid = $('lid');
+const peek = on => stage.classList.toggle('peek', on);
+lid.addEventListener('pointerdown', e => { e.preventDefault(); try{ lid.setPointerCapture(e.pointerId); }catch(_){} peek(true); });
+['pointerup','pointercancel','lostpointercapture'].forEach(n => lid.addEventListener(n, () => peek(false)));
+lid.addEventListener('contextmenu', e => e.preventDefault());
+lid.addEventListener('keydown', e => { if(e.key===' '||e.key==='Enter'){ e.preventDefault(); peek(true); } });
+lid.addEventListener('keyup', () => peek(false));
+let rz = 0;
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { measure(); if(!rolling){ separate(10); draw(); } }, 80); });
+
+/* ---------- shake ---------- */
+let perms = null, listening = false, gotMotion = false, hits = [], lastG = null, lastRollAt = 0;
+const SHAKE_KEY = KEY+'-shake';
+const permsReady = (window.claude && window.claude.use ? window.claude.use('permissions') : Promise.resolve(null))
+  .then(p => (perms = p || null), () => null);
+function shakeUI(mode){
+  const row = $('shakeRow'), msg = $('shakeMsg'), btn = $('shakeBtn');
+  shakeOn = mode==='on';
+  row.classList.toggle('on', shakeOn);
+  btn.hidden = mode==='on' || mode==='off';
+  msg.textContent = mode==='on' ? 'Shake is on. Give your phone a shake to roll.' :
+    mode==='off' ? 'Shake isn\'t available in this view. Tap Roll, or open this page in your phone\'s browser to shake.' :
+    mode==='again' ? 'Tap to turn shake back on.' : 'Roll by shaking your phone.';
+  refresh();
+}
+function onMotion(e){
+  const a = e.acceleration, g = e.accelerationIncludingGravity; let mag = 0;
+  if(a && a.x != null){ mag = Math.hypot(a.x,a.y,a.z); gotMotion = true; }
+  else if(g && g.x != null){ gotMotion = true; if(lastG) mag = Math.hypot(g.x-lastG.x,g.y-lastG.y,g.z-lastG.z)*1.6; lastG = {x:g.x,y:g.y,z:g.z}; }
+  else return;
+  if(!listening || rolling || mag <= 14) return;
+  const now = Date.now();
+  hits.push(now); hits = hits.filter(t => now-t < 600);
+  if(hits.length >= 3 && now-lastRollAt > 900){ hits = []; lastRollAt = now; roll(); }
+}
+function listen(){
+  if(listening) return; listening = true; gotMotion = false;
+  addEventListener('devicemotion', onMotion);
+  setTimeout(() => {
+    if(gotMotion){ shakeUI('on'); try{ localStorage.setItem(SHAKE_KEY,'1'); }catch(e){} }
+    else { listening = false; removeEventListener('devicemotion', onMotion); shakeUI('off'); }
+  }, 1200);
+}
+async function permState(){ try{ return perms && perms.state ? await perms.state('motion') : null; }catch(e){ return null; } }
+async function enableShake(){
+  try{
+    if(typeof DeviceMotionEvent === 'undefined') return shakeUI('off');
+    let s = await permState();
+    if(s === 'unavailable') return shakeUI('off');
+    if(perms && perms.request && s !== 'granted'){
+      try{ localStorage.setItem(SHAKE_KEY,'1'); }catch(e){}
+      await perms.request(['motion']);            // allowing reloads the page
+      s = await permState();
+      if(s && s !== 'granted') return shakeUI('off');
+    }
+    if(typeof DeviceMotionEvent.requestPermission === 'function'){
+      const r = await DeviceMotionEvent.requestPermission();
+      if(r !== 'granted') return shakeUI('off');
+    }
+    listen();
+  }catch(e){ shakeUI('off'); }
+}
+$('shakeBtn').addEventListener('click', enableShake);
+async function resumeShake(){
+  let want = false; try{ want = localStorage.getItem(SHAKE_KEY)==='1'; }catch(e){}
+  await Promise.race([permsReady, new Promise(r => setTimeout(r,2500))]);
+  const s = await permState();
+  if(s === 'unavailable') return shakeUI('off');
+  if(!want || typeof DeviceMotionEvent === 'undefined') return;
+  if(typeof DeviceMotionEvent.requestPermission === 'function') shakeUI('again'); // iOS needs a tap each visit
+  else if(!perms || s === 'granted') listen();
+}
+
+/* ---------- boot ---------- */
+function start(d){ load(d); buildDice(); applySkin(); refresh(); resumeShake(); }
+const hot = window.claude && window.claude.hot;
+if(hot && hot.snapshot) hot.snapshot(() => st);
+if(hot && hot.ready) hot.ready(start); else start(hot && hot.data || {});
+})();
+</script>
+</body>
+</html>
