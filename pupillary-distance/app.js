@@ -42,6 +42,12 @@ const ENOUGH_FRAMES = 60;
 const PAPER_TAKES = 3;
 const PAPER_FRAMES = 8;
 
+// The words on the screen are what most frames of the last second asked for,
+// and each stays this long at least, in milliseconds: one frame's trouble is
+// gone before it can be read.
+const WORDS_FROM = 1000;
+const WORDS_STAY = 1800;
+
 let finder = null;
 let stream = null;
 let mode = "face";
@@ -224,15 +230,38 @@ function draw(canvas, image, found, withPicture) {
   }
 }
 
+/** Says what to do, and changes it only once it is worth reading. */
+function makeSayer() {
+  let recent = [];
+  let said = "";
+  let since = 0;
+  return (words) => {
+    const now = performance.now();
+    recent = recent.filter((asked) => now - asked.at < WORDS_FROM);
+    if (words) recent.push({ words, at: now });
+    const counts = new Map();
+    for (const asked of recent) {
+      counts.set(asked.words, (counts.get(asked.words) ?? 0) + 1);
+    }
+    const [most] = [...counts].sort((p, q) => q[1] - p[1])[0] ?? [said];
+    if (most === said || (said && now - since < WORDS_STAY)) return;
+    said = most;
+    since = now;
+    $("live-hint").textContent = said;
+  };
+}
+
 const half = (mm) => toHalf(mm).toFixed(1);
 
 function watchFace() {
   const look = makeLooker();
+  const say = makeSayer();
   const frames = [];
   let kept = null;
   let away = true;
   let result = null;
   $("live-now").textContent = "";
+  $("live-hint").textContent = "";
   $("live-meter").style.width = "0";
   show("live-done", false);
   $("live-done").onclick = () => finishFace(result, kept);
@@ -266,7 +295,7 @@ function watchFace() {
     } else if (!hint) {
       words = "Hold still";
     }
-    if (words) $("live-hint").textContent = words;
+    say(words);
     $("live-meter").style.width = `${100 * done}%`;
     if (result && frames.length >= FIRST_FRAMES) {
       $("live-now").textContent =
@@ -360,11 +389,13 @@ function showReadings() {
 
 function watchPaper() {
   const look = makePaperLooker();
+  const say = makeSayer();
   const takes = [];
   let gaps = [];
   let lastCard = null;
   let waitForMove = false;
   $("live-now").textContent = "";
+  $("live-hint").textContent = "";
   show("live-done", false);
 
   eachFrame((image) => {
@@ -383,7 +414,7 @@ function watchPaper() {
         waitForMove = true;
       }
     }
-    $("live-hint").textContent = words;
+    say(words);
     $("live-meter").style.width =
       `${(100 * (takes.length + gaps.length / PAPER_FRAMES)) / PAPER_TAKES}%`;
     $("live-now").textContent = takes
